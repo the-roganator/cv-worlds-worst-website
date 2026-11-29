@@ -3,4 +3,4 @@ kind: Component
 images:
 - name: website
   newName: ghcr.io/the-roganator/cv-worlds-worst-website
-  digest: sha256:a83481e89a837d5ec9c3f88a335adc7a96c7822f87791506baea20c73c9b9ad6
+  digest: sha256:1f1a7515e03c71fa6a115ba7e6bed8f3c2b3fa84cdfc7dde5a0e02a3ae4980b1

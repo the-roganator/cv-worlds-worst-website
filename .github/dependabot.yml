@@ -9,12 +9,12 @@ updates:
       interval: weekly
     ignore:
       # Node's own types follow the Node version in mise.toml, which moves by hand.
-      - dependency-name: '@types/node'
+      - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
       # 2.1.15 was published without provenance (2.1.14 and 2.1.16 have it), so pnpm's trust policy refuses it and
       # fails the whole update. Remove once lefthook 2.1.16 or later is merged.
       - dependency-name: lefthook
-        versions: ['2.1.15']
+        versions: ["2.1.15"]
     cooldown:
       default-days: 3
     commit-message:
@@ -22,7 +22,7 @@ updates:
       include: scope
     groups:
       opentelemetry:
-        patterns: ['@opentelemetry/*']
+        patterns: ["@opentelemetry/*"]
       tooling:
         dependency-type: development
 
@@ -38,15 +38,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
-      exclude: ['the-roganator/cv-software-factory/*']
+      exclude: ["the-roganator/cv-software-factory/*"]
     commit-message:
       prefix: ci
     groups:
       factory:
-        patterns: ['the-roganator/cv-software-factory/*']
+        patterns: ["the-roganator/cv-software-factory/*"]
       actions:
-        patterns: ['*']
-        exclude-patterns: ['the-roganator/cv-software-factory/*']
+        patterns: ["*"]
+        exclude-patterns: ["the-roganator/cv-software-factory/*"]
 
   - package-ecosystem: docker
     directories:

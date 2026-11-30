@@ -17,6 +17,9 @@
 /vitest.config.ts            @mrogan
 /scripts/commit-msg.ts       @mrogan
 
+# Scorecard's view of the vulnerability exceptions, generated from the factory's policy/vulnerabilities.ts
+/osv-scanner.toml            @mrogan
+
 # The flag context: it reads the mark, checks the share's signature and names the preview, and is the only code that
 # may ask OpenFeature (biome.json)
 /src/flags/                  @mrogan

@@ -119,13 +119,14 @@ export function createCatalogue(db: Database): Catalogue {
     search(text) {
       const words = text.trim();
       if (!words) return [];
-      // GLOB treats *, ? and [ as wildcards; a customer typing them means the characters themselves.
+      // GLOB is case-sensitive, so both sides are lower-cased. It treats *, ? and [ as wildcards; a customer typing them means the characters themselves.
       const pattern = `*${words.replace(/[*?[]/g, (char) => `[${char}]`)}*`;
       return db.all<Product>(
         'products.search',
         `${PRODUCT}
-         WHERE p.name GLOB :pattern OR p.summary GLOB :pattern OR p.notes GLOB :pattern
-         ORDER BY (p.name GLOB :pattern) DESC, p.id`,
+         WHERE lower(p.name) GLOB lower(:pattern) OR lower(p.summary) GLOB lower(:pattern)
+            OR lower(p.notes) GLOB lower(:pattern)
+         ORDER BY (lower(p.name) GLOB lower(:pattern)) DESC, p.id`,
         { pattern },
       );
     },

@@ -19,6 +19,11 @@ describe('the search page', () => {
     expect(names(body)).toEqual(['Thing, number 21', 'Thing, number 2']);
   });
 
+  it('finds products whatever the case of the query', async () => {
+    const { body } = await shop.get('/search?q=LUCKY');
+    expect(tags(body, 'h2')[0]?.text).toBe('One item matches “LUCKY”');
+  });
+
   it('counts one item as one item', async () => {
     expect(tags((await shop.get('/search?q=lucky')).body, 'h2')[0]?.text).toBe('One item matches “lucky”');
   });

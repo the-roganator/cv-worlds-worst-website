@@ -29,4 +29,16 @@ describe('search', () => {
     expect(search("'; DROP TABLE products; --")).toEqual([]);
     expect(search('number 30')).toEqual([30]);
   });
+
+  it('ignores the case of the query', () => {
+    expect(search('LUCKY')).toEqual([7]);
+    expect(search('LuCkY')).toEqual(search('lucky'));
+  });
+
+  it('keeps the name match first, and wildcards literal, in any case', () => {
+    expect(search('NUMBER 21')).toEqual([21, 2]);
+    expect(search('*')).toEqual([]);
+    expect(search('?')).toEqual([]);
+    expect(search('[')).toEqual([]);
+  });
 });

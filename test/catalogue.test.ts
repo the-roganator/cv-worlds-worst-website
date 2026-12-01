@@ -31,6 +31,24 @@ describe('a page of products', () => {
     expect(page?.products.every((p) => p.department === 'garden')).toBe(true);
   });
 
+  it('lists every product of a small department, lowest item number first', () => {
+    const ids = catalogue()
+      .page(1, 'garden')
+      ?.products.map((p) => p.id);
+    expect(ids).toHaveLength(10);
+    expect(ids).toEqual([...(ids ?? [])].sort((x, y) => x - y));
+  });
+
+  it('starts page 2 with the 13th product, directly after the 12 on page 1', () => {
+    const first = catalogue().page(1);
+    const second = catalogue().page(2);
+    expect(first?.products).toHaveLength(12);
+    const all = [...(first?.products ?? []), ...(second?.products ?? [])].map((p) => p.id);
+    expect(second?.products[0]?.id).toBe(13);
+    expect(all).toEqual([...all].sort((x, y) => x - y));
+    expect(new Set(all).size).toBe(all.length);
+  });
+
   it('is a single empty page for a department with nothing in it', () => {
     expect(catalogue().page(1, 'attic')).toMatchObject({ products: [], pages: 1, total: 0 });
   });

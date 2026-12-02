@@ -13,7 +13,7 @@ The first commit in this repository already contains more than twenty defects: w
 
 Nothing here says where they are. There is no list, and no comment, test or commit that points at one. The factory has to find them the way anyone would: by using the shop, watching its telemetry and reading what visitors report. A private answer key exists only so that the factory's score can be checked.
 
-So if something looks wrong, it probably is. The interesting question is how long it stays that way.
+So if something looks wrong, it probably is. The interesting question is how long it stays wrong.
 
 ## Where to watch
 

@@ -52,3 +52,5 @@ The same way as in the factory's own repository, and enforced by the same settin
 CI builds the image; the factory's GitHub App sees it and opens a pull request that pins its digest in `deploy/`. Merging that pull request is the deployment: Argo Rollouts releases the new image as a canary beside the version it replaces, with a quarter of the traffic for three minutes, then half for three, then all of it. At each step the factory's analysis compares the canary with that version on errors, latency and the shopper's journeys, and a canary that does worse is rolled back.
 
 [MIT licence](LICENSE)
+
+<!-- rehearsal -->

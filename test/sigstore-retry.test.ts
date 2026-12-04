@@ -12,7 +12,8 @@ const check = read('check.yml');
 const retryIn = (workflow: string) =>
   (/^( *)retry\(\) \{\n[\s\S]*?^\1\}$/m.exec(workflow)?.[0] ?? '').replace(/^ {10}/gm, '');
 const retry = retryIn(build);
-// The signing step's script, from the `run: |` after its Syft image to the end of the file: the signing job is the last.
+// The signing step's script, from the `run: |` after its Syft image to the end of the file: the signing job is the
+// last.
 const script =
   /^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}\n {8}run: \|\n([\s\S]*?set -euo pipefail[\s\S]*)$/m.exec(
     build,
@@ -84,7 +85,8 @@ describe('trying Sigstore again', () => {
   });
 
   // Every line of the script that pulls Syft's image or runs cosign or Syft, whatever its subcommand, goes through the
-  // function, and each cosign try has a time limit of its own. The one `docker run` is Syft's, which each scan's try runs.
+  // function, and each cosign try has a time limit of its own. The one `docker run` is Syft's, which each scan's try
+  // runs.
   it("tries Syft's pull and every call to cosign and Syft in the signing job that way, the signature last", () => {
     const signing = calls(script);
     expect(signing.map((call) => call.split(' ').slice(0, 3).join(' '))).toEqual([

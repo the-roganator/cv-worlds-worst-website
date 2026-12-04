@@ -62,7 +62,7 @@ jobs:
       contents: write # the dependency submission API, with the graph job's token
       packages: read # the advisory database and the images in GHCR, with the job's token
       security-events: write # upload the results to code scanning
-    uses: the-roganator/cv-software-factory/.github/workflows/vulnerabilities.yml@737ade01194ca9664ffe9496ba941235c5420305 # main
+    uses: the-roganator/cv-software-factory/.github/workflows/vulnerabilities.yml@174ef0f2e9c4705c5b2bddf45ad7ea1f66b6f36f # main
     # The called scan and pins jobs name the `scan-state` environment, this repository's, but a secret reaches them only
     # when the caller passes it, even one held in that environment alone. The called workflow declares the key, so it is
     # passed by name, and nothing else is.

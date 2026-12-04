@@ -12,9 +12,10 @@ const check = read('check.yml');
 const retryIn = (workflow: string) =>
   (/^( *)retry\(\) \{\n[\s\S]*?^\1\}$/m.exec(workflow)?.[0] ?? '').replace(/^ {10}/gm, '');
 const retry = retryIn(build);
-// The signing step's script, from the `run: |` after its Syft to the end of the file: the signing job is the last.
+// The signing step's script, from the `run: |` after its Syft image to the end of the file: the signing job is the
+// last.
 const script =
-  /^ {10}SYFT: \$\{\{ steps\.syft\.outputs\.cmd \}\}\n {8}run: \|\n([\s\S]*?set -euo pipefail[\s\S]*)$/m.exec(
+  /^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}\n {8}run: \|\n([\s\S]*?set -euo pipefail[\s\S]*)$/m.exec(
     build,
   )?.[1] ?? '';
 // check.yml's signature check, to the next step of its job.
@@ -22,12 +23,12 @@ const verify =
   /^ {6}- name: Check the image it moves to was signed by build\.yml on main\n([\s\S]*?)(?=^ {6}- )/m.exec(
     check,
   )?.[1] ?? '';
-// The lines of a script that run cosign or Syft, whatever the subcommand, without its comments.
+// The lines of a script that run cosign, Syft or docker, whatever the subcommand, without its comments.
 const calls = (lines: string) =>
   lines
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => !line.startsWith('#') && /(?:^|[\s"(])(?:cosign|\$SYFT|\$\{SYFT\})\b/.test(line));
+    .filter((line) => !line.startsWith('#') && /(?:^|[\s"(])(?:cosign|syft|docker)\s/.test(line));
 
 const run = (failures: number) => {
   const bash = `set -euo pipefail
@@ -83,12 +84,15 @@ describe('trying Sigstore again', () => {
     );
   });
 
-  // Every line of the script that runs cosign or Syft, whatever its subcommand, goes through the function, and each
-  // cosign try has a time limit of its own.
-  it('tries every call to cosign and Syft in the signing job that way, the signature last', () => {
+  // Every line of the script that pulls Syft's image or runs cosign or Syft, whatever its subcommand, goes through the
+  // function, and each cosign try has a time limit of its own. The one `docker run` is Syft's, which each scan's try
+  // runs.
+  it("tries Syft's pull and every call to cosign and Syft in the signing job that way, the signature last", () => {
     const signing = calls(script);
     expect(signing.map((call) => call.split(' ').slice(0, 3).join(' '))).toEqual([
-      'retry "$SYFT" scan',
+      'retry docker pull',
+      'docker run --rm',
+      'retry syft scan',
       'retry cosign attest',
       'retry cosign sign',
     ]);

@@ -25,6 +25,24 @@ export interface AppOptions {
   failed(request: Request): Reply | Promise<Reply>;
 }
 
+/**
+ * A drill: every route's request waits its turn behind the one before, and holds the turn this long. One request at a
+ * time is unaffected; under load the queue grows, which the canary's latency should judge bad. Reverted after.
+ */
+const TURN_MS = 40;
+let turn: Promise<void> = Promise.resolve();
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+  const mine = turn.then(async () => {
+    await new Promise((resolve) => setTimeout(resolve, TURN_MS));
+    return work();
+  });
+  turn = mine.then(
+    () => undefined,
+    () => undefined,
+  );
+  return mine;
+};
+
 /** Forms and reports are a few hundred bytes. Anything much larger is not for us. */
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -113,7 +131,7 @@ export function createApp({
         request.body = body;
       }
       request.params = matchPath(route.path, path) ?? {};
-      const reply = await route.handle(request);
+      const reply = await inTurn(async () => route.handle(request));
       // A page is HTML a GET was answered with: not the API's JSON, nor a redirect's plain text.
       return await answer(reply, method === 'GET' && reply.type === HTML);
     } catch (error) {

@@ -29,7 +29,7 @@ export interface AppOptions {
  * A drill: every route's request waits its turn behind the one before, and holds the turn this long. One request at a
  * time is unaffected; under load the queue grows, which the canary's latency should judge bad. Reverted after.
  */
-const TURN_MS = 40;
+const TURN_MS = 150;
 let turn: Promise<void> = Promise.resolve();
 const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
   const mine = turn.then(async () => {

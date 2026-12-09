@@ -15,8 +15,10 @@ updates:
       # fails the whole update. Remove once lefthook 2.1.16 or later is merged.
       - dependency-name: lefthook
         versions: ["2.1.15"]
+    # A week for a major: its first release is the one most often followed by a fix.
     cooldown:
       default-days: 3
+      semver-major-days: 7
     commit-message:
       prefix: chore
       include: scope

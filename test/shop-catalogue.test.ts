@@ -69,6 +69,20 @@ describe('the shop, with its real catalogue', () => {
     }
   });
 
+  it('loads the drawing on the page of /products/clock-stopped', async () => {
+    const src = tags((await shop.get('/products/clock-stopped')).body, 'img')[0]?.attributes.src ?? '';
+    const drawing = await shop.get(src);
+    expect(drawing.status, src).toBe(200);
+    expect(drawing.headers.get('content-type')).toBe('image/svg+xml');
+  });
+
+  it('loads the drawing on every product page', async () => {
+    for (const product of catalogue.products) {
+      const src = tags((await shop.get(`/products/${product.slug}`)).body, 'img')[0]?.attributes.src ?? '';
+      expect((await shop.get(src)).status, product.slug).toBe(200);
+    }
+  });
+
   it('shows the price in the catalogue', async () => {
     const { body } = await shop.get('/products/ladder-one-rung');
     expect(tags(body, 'p').find((p) => p.attributes.class === 'price')?.text).toBe('£8.50');

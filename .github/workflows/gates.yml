@@ -67,6 +67,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: the-roganator/cv-software-factory/.github/workflows/app-gates.yml@ef836c499095d0f4cb7c2b15e612430660d644c7 # main
+    uses: the-roganator/cv-software-factory/.github/workflows/app-gates.yml@5c5d494d5db7546e957aa134d666d7d73dce4d71 # main
     with:
       skip: ${{ needs.kind.outputs.kind != 'code' }}

@@ -26,7 +26,7 @@ export function productRoute(catalogue: Catalogue): Route {
         title: product.name,
         path: `/products/${product.slug}`,
         body: html`<article class="product">
-            <img src="/assets/drawing/${product.drawing}" alt="${product.drawingAlt}" width="240" height="240">
+            <img src="/assets/drawings/${product.drawing}" alt="${product.drawingAlt}" width="240" height="240">
             <div>
               <h1>${product.name}</h1>
               <p class="price">${pounds(product.pricePence)}</p>

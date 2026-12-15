@@ -59,11 +59,12 @@ describe("Syft's one pin", () => {
     expect(froms[0]).toMatch(/^FROM ghcr\.io\/anchore\/syft:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
   });
 
-  it('is read by Dependabot', () => {
+  it('is moved by the factory’s daily scan alone: Dependabot proposes no image but the dev container’s', () => {
     const dependabot = readFileSync(new URL('../.github/dependabot.yml', import.meta.url), 'utf-8');
-    const docker = found('docker entry', /^ {2}- package-ecosystem: docker\n((?: {4}.*\n|\n)*)/m.exec(dependabot));
-    expect(docker).toMatch(/^ {6}- \/deploy\/images\/syft$/m);
-    expect(docker).toMatch(/^ {4}cooldown:\n {6}default-days: \d+$/m);
+    const docker = [...dependabot.matchAll(/^ {2}- package-ecosystem: docker\n((?: {4}.*\n|\n)*)/gm)].map((m) => m[1]);
+    expect(docker).toHaveLength(1);
+    expect(docker[0]).toMatch(/^ {4}directory: \/\.devcontainer$/m);
+    expect(dependabot).not.toMatch(/package-ecosystem: npm|deploy\/images\/syft/);
   });
 
   it("is read from the workflow's own commit, by a job that holds no OIDC token and keeps no credentials", () => {

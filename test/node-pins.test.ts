@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // Node is pinned in three places that must name one release: mise.toml (what a laptop, CI and the dev container run),
 // the build stage's FROM (what installs the dependencies and builds the catalogue) and the runtime's FROM (what serves
-// the shop). Dependabot reads the Dockerfile and not mise, and moves a FROM's digest without its neighbours, so a pull
+// the shop). A change by hand may move a FROM's digest without its neighbours, so a pull
 // request can pass every other check with them apart. This holds each FROM that names Node to mise.toml's release, as
 // far as its tag says it: the official image's tag names the release, but the distroless runtime's names only the
 // major, and a tag says nothing of what the digest beside it holds. check.yml's image job runs `node --version` in the

@@ -93,8 +93,8 @@ describe('the toolchain', () => {
     expect(wanted.get('node')).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('takes a release only once it is three days old, as Dependabot does', () => {
-    expect(read('mise.toml')).toMatch(/^minimum_release_age = "3d"$/m);
+  it('takes a release by hand only once it is seven days old, as a routine update waits', () => {
+    expect(read('mise.toml')).toMatch(/^minimum_release_age = "7d"$/m);
   });
 
   it('is stale when a request moves and the lock does not', () => {

@@ -1,6 +1,6 @@
 # The World's Worst Website
 
-[![check](https://github.com/the-roganator/cv-worlds-worst-website/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/the-roganator/cv-worlds-worst-website/actions/workflows/check.yml)
+[![check, the merge queue's latest run](https://github.com/the-roganator/cv-worlds-worst-website/actions/workflows/check.yml/badge.svg?event=merge_group)](https://github.com/the-roganator/cv-worlds-worst-website/actions/workflows/check.yml?query=event%3Amerge_group)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/the-roganator/cv-worlds-worst-website/badge)](https://scorecard.dev/viewer/?uri=github.com/the-roganator/cv-worlds-worst-website)
 
 Mossop's Practical Sundries: a small online shop, run with total sincerity, that is **bad on purpose**.
@@ -47,7 +47,7 @@ To run it on Kubernetes beside the factory, with its telemetry in Grafana, follo
 
 ## How changes land
 
-The same way as in the factory's own repository, and enforced by the same settings: pull requests only, squash-merged once the required checks pass (a release or deploy pull request the factory's App opened, unchanged, builds no image; a deploy instead checks that the image it pins was built from `main`), signed and linear history, Actions pinned to full commit SHAs with minimal permissions. The gates beyond lint, types and tests (the shopper's journeys, test integrity, dependency review, a scan of the lockfile and an image scan), the title check, the review gate, CodeQL, Scorecard, the daily scan of what it runs or pins for known vulnerabilities and the dependency graph's submission of every package the lockfile resolves are [called from Software Factory's repository](.github/workflows) at a pinned commit, so a change here cannot loosen them.
+The same way as in the factory's own repository, and enforced by the same settings: pull requests only, squash-merged once the required checks pass (a release or deploy pull request the factory's App opened, unchanged, builds no image; a deploy instead checks that the image it pins was built from `main`), signed and linear history, Actions pinned to full commit SHAs with minimal permissions. The checks run on each pull request and on the merge queue's commit, and not again on a push to `main`: the queue ran them on the tree that merged. The gates beyond lint, types and tests (the shopper's journeys, test integrity, dependency review, a scan of the lockfile and an image scan), the title check, the review gate, CodeQL, Scorecard, the daily scan of what it runs or pins for known vulnerabilities and the dependency graph's submission of every package the lockfile resolves are [called from Software Factory's repository](.github/workflows) at a pinned commit, so a change here cannot loosen them.
 
 CI builds the image; the factory's GitHub App sees it and opens a pull request that pins its digest in `deploy/`. Merging that pull request is the deployment: Argo Rollouts releases the new image as a canary beside the version it replaces, with a quarter of the traffic for three minutes, then half for three, then all of it. At each step the factory's analysis compares the canary with that version on errors, latency and the shopper's journeys, and a canary that does worse is rolled back.
 

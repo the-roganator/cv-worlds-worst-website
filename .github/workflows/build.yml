@@ -75,8 +75,10 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.title=The World's Worst Website
             org.opencontainers.image.licenses=MIT
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # A scope of its own, which this workflow alone writes: check.yml's build and the gates' read it, and write
+          # none of it.
+          cache-from: type=gha,scope=build
+          cache-to: type=gha,mode=max,scope=build
 
   # Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which Dependabot moves, and the
   # sbom job runs it by that digest: read here from this workflow's own commit, so its bump of that file is the whole

@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which Dependabot moves, and
-// build.yml's signing job runs it by that digest, read from there at the workflow's own commit, so a bump of the pin is
-// the whole change. The reading step runs here in bash, as the job runs it, against the pin and against pins it must
+// build.yml's sbom job runs it by that digest, read from there at the workflow's own commit, so a bump of the pin is
+// the whole change. The signing job attests what that job made, and runs no Syft. The reading step runs here in bash, as the job runs it, against the pin and against pins it must
 // refuse.
 const PIN = 'deploy/images/syft/Dockerfile';
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -23,6 +23,7 @@ const found = (what: string, match: RegExpExecArray | null) => {
 const job = (name: string) =>
   found(`job ${name}`, new RegExp(`^ {2}${name}:\\n((?: {4}.*\\n|\\n)*?)(?=^ {2}\\S|(?![\\s\\S]))`, 'm').exec(build));
 const reader = job('syft-image');
+const sbom = job('sbom');
 const sign = job('sign');
 // The reading step's script, from its `run: |` to the end of the job.
 const script = found('script reading the pin', /^ {8}run: \|\n((?: {10}.*\n|\n)*)/m.exec(reader)).replace(
@@ -87,22 +88,82 @@ describe("Syft's one pin", () => {
     expect(reader.match(/^ {6}- /gm)).toHaveLength(2);
   });
 
-  it('gives the signing job its image, which never signs without it, checks nothing out, and runs Syft from it alone', () => {
-    expect(sign).toMatch(/^ {4}needs: \[image, syft-image\]$/m);
+  it('gives the sbom job its image, which never runs without it, checks nothing out, and runs Syft from it alone', () => {
+    expect(sbom).toMatch(/^ {4}needs: \[image, syft-image\]$/m);
     // A condition of its own could let the job run with the reader failed.
-    expect(sign).not.toMatch(/^ {4}if:/m);
-    expect(sign).not.toContain('actions/checkout@');
-    expect(sign).toMatch(/^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}$/m);
+    expect(sbom).not.toMatch(/^ {4}if:/m);
+    expect(sbom).not.toContain('actions/checkout@');
+    expect(sbom).toMatch(/^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}$/m);
     // By the pin's digest, pulled once, run with none of the job's environment; nothing fetched by a tag or a
     // release's file.
-    expect(sign).toMatch(/^ {10}retry docker pull --quiet "\$SYFT_IMAGE"$/m);
-    expect(sign.match(/\bdocker run\b/g)).toHaveLength(1);
-    const command = found('docker run', /(docker run [\s\S]*?"\$SYFT_IMAGE" "\$@")/.exec(sign));
+    expect(sbom).toMatch(/^ {10}retry docker pull --quiet "\$SYFT_IMAGE"$/m);
+    expect(sbom.match(/\bdocker run\b/g)).toHaveLength(1);
+    const command = found('docker run', /(docker run [\s\S]*?"\$SYFT_IMAGE" "\$@")/.exec(sbom));
     for (const flag of ['--pull never', '--read-only', '--cap-drop ALL', '--security-opt no-new-privileges', '--user '])
       expect(command, flag).toContain(flag);
-    expect(command).not.toMatch(/--env-file|--privileged|-e [A-Z_]*TOKEN|ACTIONS_|docker\.sock/);
+    expect(command).not.toMatch(
+      /--env-file|--privileged|-e [A-Z_]*TOKEN|ACTIONS_|docker\.sock|DOCKER_CONFIG|config\.json/,
+    );
     for (const file of readdirSync(workflows))
       expect(readFileSync(new URL(file, workflows), 'utf-8'), file).not.toMatch(/download-syft|anchore\/sbom-action/);
+  });
+
+  it('makes the SBOMs in a job that holds no permission, no login and no secret, reading the image by its digest', () => {
+    expect(sbom).toMatch(/^ {4}permissions: \{\}$/m);
+    // Its steps, without their comments: nothing of them names a token, a secret, a login or cosign.
+    const steps = sbom
+      .split('\n')
+      .filter((line) => !/^\s*#/.test(line))
+      .join('\n');
+    expect(steps).not.toMatch(/github\.token|secrets\.|id-token|login-action|cosign|packages:/);
+    expect(steps).toMatch(/^ {10}DIGEST: \$\{\{ needs\.image\.outputs\.digest \}\}$/m);
+    expect(steps).toMatch(/^ {10}\[\[ "\$DIGEST" =~ \^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\|/m);
+    expect(steps).toMatch(/^ {10}ref="\$IMAGE@\$DIGEST"$/m);
+    expect([...steps.matchAll(/"registry:([^"]+)"/g)].map((m) => m[1])).toEqual(['$ref']);
+    // What it made is kept for a day, with the digest it was read at.
+    expect(steps).toMatch(/^ {10}echo "\$DIGEST" > sboms\/digest$/m);
+    expect(steps).toContain(
+      [
+        '      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2',
+        '        timeout-minutes: 5',
+        '        with:',
+        '          name: sbom',
+        '          path: sboms',
+        '          if-no-files-found: error',
+        '          retention-days: 1',
+      ].join('\n'),
+    );
+  });
+
+  it('signs only with the SBOMs that job made, of the same digest, and runs nothing but cosign', () => {
+    expect(sign).toMatch(/^ {4}needs: \[image, sbom\]$/m);
+    // A condition of its own could let the job run with the SBOMs not made.
+    expect(sign).not.toMatch(/^ {4}if:/m);
+    expect(sign).not.toContain('actions/checkout@');
+    expect(found('permissions', /^ {4}permissions:\n((?: {6}.*\n)*)/m.exec(sign)).replace(/ #.*$/gm, '')).toBe(
+      '      packages: write\n      id-token: write\n',
+    );
+    // Its first step takes the SBOMs; its one script checks them against its own digest before cosign runs.
+    expect(found('first step', /^ {4}steps:\n(?: {6}#.*\n)*( {6}- .*\n(?: {8}.*\n)*)/m.exec(sign))).toBe(
+      [
+        '      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2',
+        '        timeout-minutes: 5',
+        '        with:',
+        '          name: sbom',
+        '          path: sboms',
+        '',
+      ].join('\n'),
+    );
+    expect(sign.match(/^ {8}run: /gm)).toHaveLength(1);
+    expect(sign).toMatch(/^ {10}DIGEST: \$\{\{ needs\.image\.outputs\.digest \}\}$/m);
+    const check = sign.indexOf('[ "$read_at" = "$DIGEST" ] ||');
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(sign.indexOf('retry cosign attest'));
+    const code = sign
+      .split('\n')
+      .filter((line) => !/^\s*#/.test(line))
+      .join('\n');
+    expect(code).not.toMatch(/syft|docker (run|pull)|SYFT_IMAGE/i);
   });
 
   it('is the only place a Syft version is written', () => {

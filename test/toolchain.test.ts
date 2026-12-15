@@ -114,7 +114,11 @@ describe('every use of mise in CI', () => {
     text
       .split(/\n(?= +- )/)
       .filter((step) => /^ +- uses: jdx\/mise-action@/.test(step))
-      .map((step) => ({ file, version: /^ +version: (\S+)$/m.exec(step)?.[1] })),
+      .map((step) => ({
+        file,
+        version: /^ +version: (\S+)$/m.exec(step)?.[1],
+        token: /^ +github_token: (.*)$/m.exec(step)?.[1],
+      })),
   );
 
   it('installs one release of mise, named', () => {
@@ -123,6 +127,11 @@ describe('every use of mise in CI', () => {
     const versions = new Set(uses.map(({ version }) => version));
     expect(versions.size).toBe(1);
     expect([...versions][0]).toMatch(/^\d{4}\.\d+\.\d+$/);
+  });
+
+  it('hands the action no token: the lock holds every download, so the install asks GitHub’s API nothing', () => {
+    for (const { file, token } of uses) expect({ file, token }).toEqual({ file, token: '""' });
+    for (const [file, text] of workflows) expect(text, file).not.toContain('persist_github_token');
   });
 
   it('checks out mise.lock beside mise.toml, so a sparse checkout installs from the lock too', () => {

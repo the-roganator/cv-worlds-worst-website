@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which Dependabot moves, and
-// build.yml's sbom job runs it by that digest, read from there at the workflow's own commit, so a bump of the pin is
+// Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which the factory's scan moves, and
+// build.yml's sbom job runs it by that digest, read from there at the workflow's own commit, so a move of the pin is
 // the whole change. The signing job attests what that job made, and runs no Syft. The reading step runs here in bash, as the job runs it, against the pin and against pins it must
 // refuse.
 const PIN = 'deploy/images/syft/Dockerfile';

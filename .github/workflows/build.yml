@@ -80,8 +80,8 @@ jobs:
           cache-from: type=gha,scope=build
           cache-to: type=gha,mode=max,scope=build
 
-  # Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which Dependabot moves, and the
-  # sbom job runs it by that digest: read here from this workflow's own commit, so its bump of that file is the whole
+  # Syft's image is pinned once, by version and digest, in deploy/images/syft/Dockerfile, which the factory's scan moves, and the
+  # sbom job runs it by that digest: read here from this workflow's own commit, so its move of that file is the whole
   # change. A job of its own, so that nothing is checked out where Syft runs or where the OIDC token can be asked for:
   # a sparse checkout of that one file, with no credentials, and nothing of it runs. Only the image's name, tag and
   # digest leave it.

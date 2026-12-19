@@ -186,7 +186,8 @@ jobs:
   # Signs the image by digest, and attests the SBOM of each of its platforms that the sbom job made, as this workflow's.
   # A job of its own, so that only it can ask for the workflow's OIDC token, and nothing the image's build runs ever
   # can, nor Syft: it runs cosign and nothing else. If it fails, the image is in GHCR unsigned, and the factory will not
-  # propose it until it is run again. A brief failure of Sigstore's or GHCR's is tried again within the job.
+  # propose it until it is run again: this job alone within a day, while the SBOMs it attests are kept, and the whole
+  # workflow after. A brief failure of Sigstore's or GHCR's is tried again within the job.
   sign:
     name: sign and attest
     # Never without the SBOMs: an image whose own were not made is not signed.

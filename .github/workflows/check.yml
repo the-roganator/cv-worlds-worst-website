@@ -3,15 +3,16 @@ name: check
 
 # Pull requests the factory's App opens (deploy, release) run these too, at once: no workflow opens pull requests.
 # Theirs are lighter: a release builds no image, and a deploy checks the image it pins rather than building one (the
-# `kind` job). They also run on main after each merge, which is what the README's badge reports, and on the merge
-# queue's commit for a pull request, which holds the change on main as it will merge: everything runs there, whatever
-# the pull request is, since a merge queue's commit names no author.
+# `kind` job). They also run on the merge queue's commit for a pull request, which holds the change on main as it will
+# merge: everything runs there, whatever the pull request is, since a merge queue's commit names no author. That run is
+# what the README's badge reports. Nothing here runs on a push to main: the queue ran the same checks on the same tree,
+# and a job that installs development dependencies, or builds with them, has no place on main's ref, whose caches the
+# signed build reads. What a pull request reads from main, the toolchain's cache and the image's layers, main's own
+# workflows keep (caches.yml, build.yml).
 on:
   pull_request:
   merge_group:
     types: [checks_requested]
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -70,6 +71,12 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.10.17
+          # Without the job's token: mise.lock holds each tool's download and its checksum, so the install asks
+          # GitHub's API nothing.
+          github_token: ""
+          # Read from main's cache, which caches.yml keeps: a copy saved on a pull request's branch or the queue's
+          # would serve no other run.
+          cache_save: false
       - run: pnpm install --frozen-lockfile
       - run: make check
 
@@ -123,9 +130,7 @@ jobs:
       # The image carries the signature of build.yml on this repository's main, made with the workflow's own identity,
       # and an SBOM it attested. Every change that moves the pin, the App's or anyone's, and only the pin it moves: one
       # made before the image was signed stays as it is until a deploy moves it. HEAD^1 is the base a pull request merges
-      # into, or main before the commit pushed to it. The repository's first commit has no parent, and no image is built
-      # before it, so it names the image with no digest and no tag: that entry, and only on that commit, has nothing to
-      # verify. A tag there fails, and any pin it does make is checked like any other.
+      # into, or main before the queue's commit.
       - name: Check the image it moves to was signed by build.yml on main
         env:
           FILE: deploy/overlays/local/image/kustomization.yaml
@@ -151,28 +156,12 @@ jobs:
           # Each read is its own assignment, so one that fails fails the step rather than checking nothing.
           refs=$(yq "$pins" "$FILE")
           [ -n "$refs" ] || { echo "::error file=$FILE::$FILE pins no image"; exit 1; }
-          # The parents the commit itself records, which a shallow checkout does not hide.
-          commit=$(git cat-file commit HEAD)
-          parents=$(awk '/^$/ { exit } /^parent / { n++ } END { print n + 0 }' <<< "$commit")
-          if [ "$parents" -eq 0 ]; then
-            echo "$FILE: the repository's first commit, with no pin before it, so every pin it names is new"
-            before=
-            tagged=$(yq '.images[] | select((.digest // "") == "" and .newTag != null) | .newName + ":" + .newTag' "$FILE")
-            [ -z "$tagged" ] || { echo "::error file=$FILE::$tagged names a tag, not a digest"; exit 1; }
-          else
-            base=$(git show "HEAD^1:$FILE")
-            before=$(yq "$pins" <<< "$base")
-          fi
+          base=$(git show "HEAD^1:$FILE")
+          before=$(yq "$pins" <<< "$base")
           moved=$(comm -13 <(sort -u <<< "$before") <(sort -u <<< "$refs"))
           [ -n "$moved" ] || { echo "$FILE: moves no pin, nothing to check"; exit 0; }
           for ref in $moved; do
-            if [[ "$ref" == *@ ]]; then
-              if [ "$parents" -eq 0 ]; then
-                echo "$ref: names no digest, as the first commit does before any image is built, so there is nothing to verify"
-                continue
-              fi
-              echo "::error file=$FILE::$ref names no digest"; exit 1
-            fi
+            [[ "$ref" != *@ ]] || { echo "::error file=$FILE::$ref names no digest"; exit 1; }
             if ! retry cosign verify --timeout 1m "${trust[@]}" "$ref" > /dev/null; then
               echo "::error file=$FILE::$ref is not signed by $identity"; exit 1
             fi
@@ -183,7 +172,9 @@ jobs:
           done
       - if: env.DEPLOY != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      # Into Docker, under a name of its own, so the next step can run it.
+      # Into Docker, under a name of its own, so the next step can run it. It reads the layers build.yml cached on main
+      # and its own, and writes its own alone, under a scope build.yml never reads: GitHub keeps what a pull request or
+      # the queue saves to that run's own branch.
       - if: env.DEPLOY != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -191,8 +182,10 @@ jobs:
           push: false
           load: true
           tags: website:check
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: |
+            type=gha,scope=build
+            type=gha,scope=check
+          cache-to: type=gha,mode=max,scope=check
       # A tag does not say what is in an image: the distroless runtime's names only Node's major, and a digest can move
       # without its tag. So the Node the image runs, and the Node the build stage's base runs, are read by running them,
       # and must be the release mise.toml pins (test/node-pins.test.ts holds this step, and the FROMs' tags, to it).

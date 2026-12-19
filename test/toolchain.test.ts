@@ -93,8 +93,8 @@ describe('the toolchain', () => {
     expect(wanted.get('node')).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('takes a release only once it is three days old, as Dependabot does', () => {
-    expect(read('mise.toml')).toMatch(/^minimum_release_age = "3d"$/m);
+  it('takes a release by hand only once it is seven days old, as a routine update waits', () => {
+    expect(read('mise.toml')).toMatch(/^minimum_release_age = "7d"$/m);
   });
 
   it('is stale when a request moves and the lock does not', () => {
@@ -114,7 +114,14 @@ describe('every use of mise in CI', () => {
     text
       .split(/\n(?= +- )/)
       .filter((step) => /^ +- uses: jdx\/mise-action@/.test(step))
-      .map((step) => ({ file, version: /^ +version: (\S+)$/m.exec(step)?.[1] })),
+      .map((step) => ({
+        file,
+        action: /jdx\/mise-action@(\S+)/.exec(step)?.[1],
+        version: /^ +version: (\S+)$/m.exec(step)?.[1],
+        token: /^ +github_token: (.*)$/m.exec(step)?.[1],
+        tools: /^ +install_args: (.+)$/m.exec(step)?.[1],
+        save: /^ +cache_save: (.+)$/m.exec(step)?.[1],
+      })),
   );
 
   it('installs one release of mise, named', () => {
@@ -123,6 +130,35 @@ describe('every use of mise in CI', () => {
     const versions = new Set(uses.map(({ version }) => version));
     expect(versions.size).toBe(1);
     expect([...versions][0]).toMatch(/^\d{4}\.\d+\.\d+$/);
+  });
+
+  it('hands the action no token: the lock holds every download, so the install asks GitHub’s API nothing', () => {
+    for (const { file, token } of uses) expect({ file, token }).toEqual({ file, token: '""' });
+    for (const [file, text] of workflows) expect(text, file).not.toContain('persist_github_token');
+  });
+
+  it('saves its cache on main alone, from the workflow that installs the tools and runs nothing else', () => {
+    const byFile = new Map(uses.map((use) => [use.file, use]));
+    expect([...byFile.keys()].sort()).toEqual(['caches.yml', 'check.yml']);
+    expect(uses).toHaveLength(2);
+    // The same action, mise and tools in both, so the cache one saves is the one the other reads.
+    const { file: _, save: __, ...check } = byFile.get('check.yml') ?? {};
+    const { file: ___, save, ...caches } = byFile.get('caches.yml') ?? {};
+    expect(caches).toEqual(check);
+    expect(byFile.get('check.yml')?.save).toBe('false');
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub's expression, asserted as the workflow's text
+    expect(save).toBe("${{ github.ref == 'refs/heads/main' }}");
+    const warm = read('.github/workflows/caches.yml');
+    expect(warm).toMatch(/^permissions: \{\}$/m);
+    expect(warm).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
+    expect(warm).toMatch(/^ {4}permissions:\n {6}contents: read\n {4}steps:$/m);
+    // Two steps, the checkout and mise's action, and no script: nothing of the repository or its dependencies runs.
+    expect(warm.slice(warm.indexOf('\n    steps:\n')).match(/^ {6}- /gm)).toHaveLength(2);
+    expect(warm).not.toMatch(/^ +(- )?run:/m);
+    expect(warm).toMatch(
+      /^ {6}- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}persist-credentials: false$/m,
+    );
+    expect(warm).not.toMatch(/pull_request|merge_group|secrets\./);
   });
 
   it('checks out mise.lock beside mise.toml, so a sparse checkout installs from the lock too', () => {

@@ -2,8 +2,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// build.yml's signing job, and check.yml's check of the signature a deploy moves to, try each call to Sigstore and GHCR
-// again when it fails briefly, with the same function. It runs here in bash, with a stand-in for cosign that fails a
+// build.yml's sbom and signing jobs, and check.yml's check of the signature a deploy moves to, try each call to Sigstore
+// and GHCR again when it fails briefly, with the same function. It runs here in bash, with a stand-in for cosign that fails a
 // given number of times and a `sleep` that records how long it would wait, called as the signing job calls it: bare,
 // with errexit on.
 const read = (name: string) => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf-8');
@@ -12,12 +12,13 @@ const check = read('check.yml');
 const retryIn = (workflow: string) =>
   (/^( *)retry\(\) \{\n[\s\S]*?^\1\}$/m.exec(workflow)?.[0] ?? '').replace(/^ {10}/gm, '');
 const retry = retryIn(build);
-// The signing step's script, from the `run: |` after its Syft image to the end of the file: the signing job is the
-// last.
-const script =
-  /^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}\n {8}run: \|\n([\s\S]*?set -euo pipefail[\s\S]*)$/m.exec(
+// The sbom job's script, from the `run: |` after its Syft image to its next step.
+const making =
+  /^ {10}SYFT_IMAGE: \$\{\{ needs\.syft-image\.outputs\.image \}\}\n {8}run: \|\n([\s\S]*?set -euo pipefail[\s\S]*?)(?=^ {6}- )/m.exec(
     build,
   )?.[1] ?? '';
+// The signing step's script, from the last `run: |` to the end of the file: the signing job is the last.
+const script = build.slice(build.lastIndexOf('        run: |\n')).replace(/^ {8}run: \|\n/, '');
 // check.yml's signature check, to the next step of its job.
 const verify =
   /^ {6}- name: Check the image it moves to was signed by build\.yml on main\n([\s\S]*?)(?=^ {6}- )/m.exec(
@@ -48,7 +49,13 @@ echo ok`;
 describe('trying Sigstore again', () => {
   it('is found, whole', () => {
     expect(retry).toMatch(/^retry\(\) \{\n[\s\S]*\n\}$/);
+    expect(script).toMatch(/^ *set -euo pipefail\n/);
     expect(script).toContain('echo "$ref: signed, with an SBOM of each platform attested"');
+    expect(making).toContain('echo "$ref: an SBOM of each platform made"');
+    // Each job's copy is the same function.
+    expect(build.split('retry() {').length - 1).toBe(2);
+    expect(retryIn(making)).toBe(retry);
+    expect(retryIn(script)).toBe(retry);
   });
 
   it('calls cosign once when it works', () => {
@@ -84,19 +91,24 @@ describe('trying Sigstore again', () => {
     );
   });
 
-  // Every line of the script that pulls Syft's image or runs cosign or Syft, whatever its subcommand, goes through the
+  // Every line of each script that pulls Syft's image or runs cosign or Syft, whatever its subcommand, goes through the
   // function, and each cosign try has a time limit of its own. The one `docker run` is Syft's, which each scan's try
-  // runs.
-  it("tries Syft's pull and every call to cosign and Syft in the signing job that way, the signature last", () => {
-    const signing = calls(script);
-    expect(signing.map((call) => call.split(' ').slice(0, 3).join(' '))).toEqual([
+  // runs, in the sbom job; the signing job runs cosign and nothing else.
+  it("tries Syft's pull and every scan in the sbom job that way, which runs no cosign", () => {
+    expect(calls(making).map((call) => call.split(' ').slice(0, 3).join(' '))).toEqual([
       'retry docker pull',
       'docker run --rm',
       'retry syft scan',
+    ]);
+  });
+
+  it('tries every call to cosign in the signing job that way, the signature last, and runs nothing else there', () => {
+    const signing = calls(script).filter((call) => !call.startsWith('echo '));
+    expect(signing.map((call) => call.split(' ').slice(0, 3).join(' '))).toEqual([
       'retry cosign attest',
       'retry cosign sign',
     ]);
-    for (const call of signing.filter((call) => call.includes('cosign'))) expect(call).toContain('--timeout 1m');
+    for (const call of signing) expect(call).toContain('--timeout 1m');
   });
 
   it("tries the signature check's every cosign call that way, with the signing job's function", () => {

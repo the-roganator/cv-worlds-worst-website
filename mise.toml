@@ -7,8 +7,9 @@
 lockfile = true
 # A Mac (Apple Silicon or Intel), CI's runners, and the dev container on either kind of host.
 lockfile_platforms = ["macos-arm64", "macos-x64", "linux-x64", "linux-arm64"]
-# `mise upgrade` takes a release only once it is three days old, as Dependabot's cooldown does.
-minimum_release_age = "3d"
+# `mise upgrade` takes a release only once it is seven days old, as a routine update waits. A move of Node the
+# factory's daily scan asks for reads no age here: the factory's pin step holds its release to the days of that move.
+minimum_release_age = "7d"
 
 [tools]
 # Exact: the Node both of the Dockerfile's stages run, which test/node-pins.test.ts and check.yml hold them to.

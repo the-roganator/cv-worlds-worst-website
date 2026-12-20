@@ -2,7 +2,7 @@
 # any other change.
 #
 # The scan lists every package a manifest names, both images in `Dockerfile` and Syft's pin when one is merely behind,
-# and the factory makes each move once its release has waited seven days, fourteen for a major. Dependabot proposes
+# and the factory makes each move once its release has waited seven days, whatever its major. Dependabot proposes
 # none of those. What is left here is the actions the workflows use and the dev container, which wait as long where
 # Dependabot can tell a release's day: most malicious releases are pulled within hours.
 version: 2

@@ -17,8 +17,8 @@
 #
 # Once the scan has kept its moves and its state, its `pins` job makes the moves no pin's line writes (a lockfile's
 # package, an image that brings another pin with it) on the commit the scan read, and seals what it made with the same
-# key, as the artifact `pins`. It commits nothing: the factory's line makes each move as of the time the scan judged its
-# moves and with the digest it found for each tag, and the review gate makes it again from what the scan sealed.
+# key, as the artifact `pins`. It commits nothing: the factory's App opens a pull request of what it made, naming the
+# run and the moves it carries, and the review gate makes them again from what the scan sealed and compares.
 #
 # Main's runs keep, in this repository's Actions cache, Trivy's analysis of each image layer and the day's lookups of
 # registries and releases; a pull request's proving run restores them and never saves. No verdict depends on either:

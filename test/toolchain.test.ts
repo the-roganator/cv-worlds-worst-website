@@ -95,6 +95,9 @@ describe('the toolchain', () => {
 
   it('takes a release by hand only once it is seven days old, as a routine update waits', () => {
     expect(read('mise.toml')).toMatch(/^minimum_release_age = "7d"$/m);
+    // pnpm waits as long, and refuses rather than falls back to an older release.
+    expect(read('pnpm-workspace.yaml')).toMatch(/^minimumReleaseAge: 10080$/m);
+    expect(read('pnpm-workspace.yaml')).toMatch(/^minimumReleaseAgeStrict: true$/m);
   });
 
   it('is stale when a request moves and the lock does not', () => {

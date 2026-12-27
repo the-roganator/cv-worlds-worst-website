@@ -45,4 +45,18 @@ describe('the search page', () => {
     expect(body).not.toContain('<script>alert(1)</script>');
     expect(body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
+
+  it('takes a literal percent sign in the query', async () => {
+    const { status, body } = await shop.get('/search?q=100%25');
+    expect(status).toBe(200);
+    expect(tags(body, 'input').find((input) => input.attributes.name === 'q')?.attributes.value).toBe('100%');
+    expect(tags(body, 'h2')[0]?.text).toBe('One item matches “100%”');
+  });
+
+  it('does not decode the query twice', async () => {
+    const { status, body } = await shop.get('/search?q=%2541');
+    expect(status).toBe(200);
+    expect(tags(body, 'input').find((input) => input.attributes.name === 'q')?.attributes.value).toBe('%41');
+    expect(tags(body, 'h2')[0]?.text).toBe('Nothing matches “%41”');
+  });
 });

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { tags, textOf } from './support/html.ts';
 import { useShop } from './support/shop.ts';
@@ -45,5 +46,13 @@ describe('the contact page', () => {
     const { status, body } = await shop.post('/contact', { ...valid, email: 'ada at example' });
     expect(status).toBe(422);
     expect(textOf(body)).toContain('That does not look like an email address.');
+  });
+
+  it('has the element its script writes the remaining room into', async () => {
+    const { body } = await shop.get('/contact');
+    const script = readFileSync(new URL('../public/contact.js', import.meta.url), 'utf-8');
+    const id = /const room = document\.querySelector\('#([\w-]+)'\)/.exec(script)?.[1];
+    expect(id).toBeDefined();
+    expect(tags(body, 'p').some((p) => p.attributes.id === id)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tags, textOf } from './support/html.ts';
+import { linksOf, tags, textOf } from './support/html.ts';
 import { useShop } from './support/shop.ts';
 
 const shop = useShop({ catalogue: 'real' });
@@ -21,5 +21,21 @@ describe('the about page', () => {
   it('tells the shop’s history, month by month', async () => {
     const { body } = await shop.get('/about');
     expect(tags(body, 'dt').map((dt) => dt.text)).toEqual(['March', 'April', 'May', 'June', 'September']);
+  });
+
+  it('links the April camera to its product page', async () => {
+    const { body } = await shop.get('/about');
+    const camera = tags(body, 'a').find((a) => a.text === 'camera');
+    expect(camera?.attributes.href).toBe('/products/camera');
+    expect((await shop.get('/products/camera')).status).toBe(200);
+  });
+
+  it('links only to pages that exist, never to /product/', async () => {
+    const links = linksOf((await shop.get('/about')).body);
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.startsWith('/product/')).toBe(false);
+      expect((await shop.get(link)).status, link).not.toBe(404);
+    }
   });
 });

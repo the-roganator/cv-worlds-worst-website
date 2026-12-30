@@ -26,6 +26,15 @@ describe('the contact page', () => {
     expect(textOf(body)).toContain('Gerald reads every message, usually on a Thursday.');
   });
 
+  it.each(['Ada@Example.org', 'ada+shop@example.org', 'ada@example.photography'])(
+    'thanks a sender whose address is %s',
+    async (email) => {
+      const { status, body } = await shop.post('/contact', { ...valid, email });
+      expect(status).toBe(200);
+      expect(tags(body, 'h1')[0]?.text).toBe('Thank you');
+    },
+  );
+
   it('does not repeat the message back', async () => {
     expect((await shop.post('/contact', valid)).body).not.toContain('item 9');
   });

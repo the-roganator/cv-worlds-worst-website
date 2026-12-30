@@ -24,6 +24,10 @@
 # may ask OpenFeature (biome.json)
 /src/flags/                  @mrogan
 
+# The measurements a release is judged by: how the shop reports its requests, and which it leaves out
+/src/telemetry.ts            @mrogan
+/src/measured.ts             @mrogan
+
 # Intent
 /AGENTS.md                   @mrogan
 /docs/BRIEF.md               @mrogan

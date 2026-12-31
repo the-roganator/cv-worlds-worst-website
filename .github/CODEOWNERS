@@ -5,7 +5,6 @@
 /Dockerfile                  @mrogan
 /.dockerignore               @mrogan
 /pnpm-workspace.yaml         @mrogan
-/release-please-config.json  @mrogan
 
 # Gate configuration
 /Makefile                    @mrogan

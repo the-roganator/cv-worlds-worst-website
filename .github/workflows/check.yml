@@ -48,7 +48,7 @@ jobs:
             files=$(git diff --name-only HEAD^1 HEAD)
             # Every changed line of package.json is its version.
             other_lines=$(git diff --unified=0 HEAD^1 HEAD -- package.json | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -vE '^[-+]  "version": "[^"]+",$' || true)
-            if [ -n "$files" ] && ! grep -vqxE 'CHANGELOG\.md|package\.json|\.release-please-manifest\.json' <<< "$files" && [ -z "$other_lines" ]; then
+            if [ -n "$files" ] && ! grep -vqxE 'CHANGELOG\.md|package\.json' <<< "$files" && [ -z "$other_lines" ]; then
               kind=release
             elif [ "$files" = deploy/overlays/local/image/kustomization.yaml ]; then
               kind=deploy
